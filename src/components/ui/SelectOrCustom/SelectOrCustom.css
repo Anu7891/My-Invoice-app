@@ -1,0 +1,15 @@
+.select-or-custom {
+  display: flex;
+  gap: 8px;
+}
+
+.select-or-custom select {
+  flex: 1 1 55%;
+  min-width: 0;
+}
+
+.select-or-custom input {
+  flex: 1 1 45%;
+  min-width: 0;
+  animation: fade-in 0.2s;
+}

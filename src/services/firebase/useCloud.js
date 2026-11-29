@@ -55,8 +55,8 @@ export function useCloudUser() {
  * Not signed in → saved in this browser only.
  * The browser copy is kept up to date either way, so the app opens instantly.
  */
-export function useInvoiceStore(user) {
-  const [invoices, setInvoices] = usePersistentState(STORAGE_KEYS.invoices, []);
+export function useInvoiceStore(user, initialInvoices = []) {
+  const [invoices, setInvoices] = usePersistentState(STORAGE_KEYS.invoices, initialInvoices);
   const [sync, setSync] = useState(user ? 'connecting' : 'local'); // local | connecting | synced | pending | offline | error
   const localRef = useRef(invoices);
   localRef.current = invoices;

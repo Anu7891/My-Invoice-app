@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import Modal from 'components/ui/Modal';
+import './SettingsPanel.css';
 import { formatInvoiceNumber, newId, priceOptions } from 'features/invoices/lib/invoice';
 import { exportAllData, importAllData } from 'services/storage';
 import { downloadJSON } from 'features/invoices/lib/exportInvoice';

@@ -1,524 +1,137 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import './App.css';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Download, Plus, Printer, Settings as SettingsIcon } from 'lucide-react';
+
+import Toast from 'components/ui/Toast';
+import useToast from 'hooks/useToast';
+import useAnimatedNumber from 'hooks/useAnimatedNumber';
+import useKeyboardShortcut from 'hooks/useKeyboardShortcut';
+import { FEATURES } from 'config/features';
+import { IS_DEMO } from 'config/env';
+
 import InvoiceEditor from 'features/invoices/components/InvoiceEditor';
 import InvoicePreview from 'features/invoices/components/InvoicePreview';
+import InvoicesPage from 'features/invoices/components/InvoicesPage';
 import ClientManager from 'features/clients/components/ClientManager';
 import SettingsPanel from 'features/settings/components/SettingsPanel';
-import InvoicesPage from 'features/invoices/components/InvoicesPage';
-import { useCloudUser, useInvoiceStore, useMetaSync } from 'services/firebase/useCloud';
 import ScanSlip from 'features/scan/components/ScanSlip';
-import useAnimatedNumber from 'hooks/useAnimatedNumber';
-import { FEATURES } from 'config/features';
-import {
-  Check,
-  Cloud,
-  CloudOff,
-  Download,
-  Eye,
-  FileText,
-  FolderOpen,
-  MoreHorizontal,
-  PencilLine,
-  Plus,
-  Printer,
-  Save,
-  Settings as SettingsIcon,
-  Users,
-  X,
-} from 'lucide-react';
-import usePersistentState from 'hooks/usePersistentState';
-import { STORAGE_KEYS } from 'services/storage';
+import DropOverlay from 'features/scan/components/DropOverlay';
+import useImageDrop from 'features/scan/hooks/useImageDrop';
+import DemoBanner from 'features/demo/components/DemoBanner';
+import { calcTotals } from 'features/invoices/lib/invoice';
+import { buildSuggestions, computeStats } from 'features/invoices/lib/insights';
 import { downloadInvoiceHTML, printInvoice } from 'features/invoices/lib/exportInvoice';
-import {
-  DEFAULT_CLIENTS,
-  DEFAULT_ITEM_TEMPLATES,
-  DEFAULT_SETTINGS,
-  createInvoice,
-  formatInvoiceNumber,
-  formatCurrency,
-  calcTotals,
-  itemFromTemplate,
-  newId,
-  parseInvoiceSeq,
-  todayISO,
-  addDaysISO,
-  applyClientToInvoice,
-  migrateClients,
-} from 'features/invoices/lib/invoice';
 
-// Fields compared to decide whether the open invoice has unsaved changes.
-const stripMeta = ({ savedAt, status, updatedAt, createdAt, total, ...rest }) => rest;
-
-/** Most-used values first, for autocomplete. */
-const topValues = (values) => {
-  const counts = new Map();
-  values.forEach((v) => {
-    const s = String(v || '').trim();
-    if (s) counts.set(s, (counts.get(s) || 0) + 1);
-  });
-  return Array.from(counts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([v]) => v)
-    .slice(0, 50);
-};
+import TopBar from './layout/TopBar';
+import TabBar from './layout/TabBar';
+import MoreSheet from './layout/MoreSheet';
+import useAppData from './hooks/useAppData';
+import useInvoiceActions from './hooks/useInvoiceActions';
+import './App.css';
 
 function App() {
-  // ---- persisted data ----------------------------------------------------
-  const [rawSettings, setSettings] = usePersistentState(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
-  // Merge with defaults so new settings added in future versions always exist.
-  const settings = useMemo(
-    () => ({
-      ...DEFAULT_SETTINGS,
-      ...rawSettings,
-      business: { ...DEFAULT_SETTINGS.business, ...(rawSettings.business || {}) },
-      bank: { ...DEFAULT_SETTINGS.bank, ...(rawSettings.bank || {}) },
-    }),
-    [rawSettings]
-  );
-  const [clients, setClients] = usePersistentState(STORAGE_KEYS.clients, DEFAULT_CLIENTS);
-  // Upgrade clients saved before "Default From location" existed
-  useEffect(() => {
-    const upgraded = migrateClients(clients);
-    if (upgraded.some((c, i) => c !== clients[i])) setClients(upgraded);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const [itemTemplates, setItemTemplates] = usePersistentState(STORAGE_KEYS.itemTemplates, DEFAULT_ITEM_TEMPLATES);
-  // Invoices: free cloud database (Firebase) when signed in, otherwise this browser
-  const cloudUser = useCloudUser();
-  const { invoices, save: storeSave, patch: storePatch, remove: storeRemove, sync } = useInvoiceStore(cloudUser.user);
+  const data = useAppData();
+  const { invoice, setInvoice, invoices, settings, clients, setClients, itemTemplates, cloud, store } = data;
 
-  // Clients & settings follow you to every device too (when signed in)
-  useMetaSync(
-    cloudUser.user,
-    'clients',
-    clients,
-    (d) => Array.isArray(d.list) && setClients(d.list),
-    (v) => ({ list: v })
-  );
-  const settingsBundle = useMemo(() => ({ settings: rawSettings, itemTemplates }), [rawSettings, itemTemplates]);
-  useMetaSync(
-    cloudUser.user,
-    'settings',
-    settingsBundle,
-    (d) => {
-      if (d.settings) setSettings(d.settings);
-      if (Array.isArray(d.itemTemplates)) setItemTemplates(d.itemTemplates);
-    },
-    (v) => v
-  );
-  const [invoice, setInvoice] = usePersistentState(STORAGE_KEYS.draft, () => {
-    // First run: a fresh invoice with the first client and the quick-add items.
-    const inv = createInvoice(settings, clients[0]);
-    inv.items = itemTemplates.map((t) => itemFromTemplate(t, settings));
-    return inv;
-  });
-
-  // Items with an empty "From" pick up the selected client's default (e.g. Abhishek → Ichchapore)
-  useEffect(() => {
-    const client = migrateClients(clients).find((c) => c.id === invoice.clientId);
-    if (!client || !client.defaultFrom) return;
-    if (invoice.items.some((it) => !it.fromLocation)) {
-      setInvoice((prev) => ({
-        ...prev,
-        items: prev.items.map((it) => (it.fromLocation ? it : { ...it, fromLocation: client.defaultFrom })),
-      }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const [modal, setModal] = useState(null); // 'clients' | 'settings' | 'history'
-  const [settingsTab, setSettingsTab] = useState('business');
-  const [toast, setToast] = useState('');
-  const [scanFiles, setScanFiles] = useState(null); // null = scanner closed, [] = open
-  const [mobileView, setMobileView] = useState('edit');
-  const [globalDrag, setGlobalDrag] = useState(false);
-  const [sheet, setSheet] = useState(false);
+  // ---- navigation & overlays ----------------------------------------------
   const [page, setPage] = useState('editor'); // editor | invoices
+  const [mobileView, setMobileView] = useState('edit'); // edit | preview (phones)
+  const [modal, setModal] = useState(null); // clients | settings | null
+  const [settingsTab, setSettingsTab] = useState('business');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [scanFiles, setScanFiles] = useState(null); // null = closed
+  const [toast, notify] = useToast();
   const previewRef = useRef(null);
 
-  const showToast = useCallback((msg) => {
-    setToast(msg);
-    window.clearTimeout(showToast.t);
-    showToast.t = window.setTimeout(() => setToast(''), 2500);
+  const goToEditor = useCallback(() => {
+    setPage('editor');
+    setMobileView('edit');
   }, []);
-
-  // ---- derived -----------------------------------------------------------
-  const savedVersion = invoice.id ? invoices.find((i) => i.id === invoice.id) : null;
-  const isDirty = !savedVersion || JSON.stringify(stripMeta(savedVersion)) !== JSON.stringify(stripMeta(invoice));
-  const hasContent = invoice.items.length > 0 || invoice.clientName.trim();
-
-  const { total: currentTotal } = calcTotals(invoice);
-  const animatedTotal = useAnimatedNumber(currentTotal);
-  const stats = useMemo(() => {
-    const month = todayISO().slice(0, 7);
-    const thisMonth = invoices.filter((i) => (i.invoiceDate || '').startsWith(month));
-    const unpaid = invoices.filter((i) => i.status !== 'paid');
-    return {
-      monthTotal: thisMonth.reduce((s, i) => s + calcTotals(i).total, 0),
-      monthCount: thisMonth.length,
-      unpaidTotal: unpaid.reduce((s, i) => s + calcTotals(i).total, 0),
-      unpaidCount: unpaid.length,
-    };
-  }, [invoices]);
-
-  const suggestions = useMemo(() => {
-    const allItems = [...invoices.flatMap((i) => i.items), ...invoice.items];
-    return {
-      titles: topValues([...itemTemplates.map((t) => t.title), ...allItems.map((i) => i.title)]),
-      places: topValues(allItems.flatMap((i) => [i.fromLocation, i.toLocation])),
-      deliveredTo: topValues(allItems.map((i) => i.deliveredTo)),
-      trucks: topValues([settings.defaultTruckNo, ...allItems.map((i) => i.truckNo)]),
-      extraLabels: topValues(allItems.flatMap((i) => (i.extraDetails || []).map((d) => d.label))),
-    };
-  }, [invoices, invoice.items, itemTemplates, settings.defaultTruckNo]);
-
-  // ---- invoice actions ---------------------------------------------------
-  const confirmDiscard = () =>
-    !isDirty || !hasContent || window.confirm('This invoice has unsaved changes. Continue without saving?');
-
-  const newInvoice = () => {
-    if (!confirmDiscard()) return;
-    const client = clients.find((c) => c.id === invoice.clientId) || clients[0];
-    setInvoice(createInvoice(settings, client));
-    setPage('editor');
-    setMobileView('edit');
-    showToast(`New invoice ${formatInvoiceNumber(settings)}`);
-  };
-
-  const saveInvoice = useCallback(() => {
-    if (!invoice.invoiceNumber.trim()) {
-      alert('Please enter an invoice number before saving.');
-      return;
-    }
-    const clash = invoices.find(
-      (i) => i.id !== invoice.id && i.invoiceNumber.trim().toLowerCase() === invoice.invoiceNumber.trim().toLowerCase()
-    );
-    if (
-      clash &&
-      !window.confirm(`Invoice number ${invoice.invoiceNumber} is already used by another saved invoice. Save anyway?`)
-    ) {
-      return;
-    }
-
-    const isNew = !invoice.id;
-    const saved = {
-      ...invoice,
-      id: invoice.id || newId(),
-      status: savedVersion ? savedVersion.status : 'unpaid',
-      savedAt: new Date().toISOString(),
-    };
-    storeSave(saved);
-    setInvoice(saved);
-
-    // Auto-increment the invoice counter
-    const seq = parseInvoiceSeq(saved.invoiceNumber);
-    if (seq !== null && seq >= settings.nextInvoiceNumber) {
-      setSettings((s) => ({ ...s, nextInvoiceNumber: seq + 1 }));
-    }
-    showToast(isNew ? `Saved ${saved.invoiceNumber}` : `Updated ${saved.invoiceNumber}`);
-  }, [invoice, invoices, savedVersion, settings.nextInvoiceNumber, storeSave, setInvoice, setSettings, showToast]);
-
-  const openInvoice = (inv) => {
-    if (inv.id !== invoice.id && !confirmDiscard()) return;
-    const { total, ...data } = inv;
-    setInvoice({ ...data });
-    setPage('editor');
-    setMobileView('edit');
-  };
-
-  const duplicateInvoice = (inv) => {
-    if (!confirmDiscard()) return;
-    const date = todayISO();
-    setInvoice({
-      ...inv,
-      id: null,
-      status: 'draft',
-      savedAt: undefined,
-      invoiceNumber: formatInvoiceNumber(settings),
-      invoiceDate: date,
-      dueDate: addDaysISO(date, settings.dueDays),
-      signatureDate: date,
-      items: inv.items.map((it) => ({ ...it, id: newId() })),
-    });
-    setPage('editor');
-    setMobileView('edit');
-    showToast('Copied — edit and Save as a new invoice');
-  };
-
-  const deleteInvoice = (inv) => {
-    storeRemove(inv.id);
-    showToast(`Deleted ${inv.invoiceNumber}`);
-    if (inv.id === invoice.id) setInvoice((cur) => ({ ...cur, id: null, status: 'draft' }));
-  };
-
-  const togglePaid = (inv) => {
-    const status = inv.status === 'paid' ? 'unpaid' : 'paid';
-    storePatch(inv.id, { status });
-    if (inv.id === invoice.id) setInvoice((cur) => ({ ...cur, status }));
-  };
-
-  // ---- clients / templates / settings ------------------------------------
-  const applyClient = (c) => setInvoice((prev) => applyClientToInvoice(prev, c, clients));
-
-  const saveClientFromInvoice = (updateExisting) => {
-    const data = {
-      name: invoice.clientName.trim(),
-      address: invoice.clientAddress,
-      gstNumber: invoice.gstNumber,
-      phone: invoice.clientPhone,
-      email: invoice.clientEmail,
-    };
-    if (updateExisting && invoice.clientId) {
-      setClients((list) => list.map((c) => (c.id === invoice.clientId ? { ...c, ...data } : c)));
-      showToast(`Updated client ${data.name}`);
-    } else {
-      const id = newId();
-      setClients((list) => [...list, { id, ...data }]);
-      setInvoice((prev) => ({ ...prev, clientId: id }));
-      showToast(`Added ${data.name} to clients`);
-    }
-  };
-
-  const saveTemplateFromItem = (item) => {
-    setItemTemplates((list) => [
-      ...list,
-      {
-        id: newId(),
-        title: item.title.trim(),
-        price: item.price,
-        quantity: item.qtyFromWeight ? '' : item.quantity,
-        isFixedPrice: !!item.isFixedPrice,
-        qtyFromWeight: !!item.qtyFromWeight,
-      },
-    ]);
-    showToast(`"${item.title.trim()}" added to quick-add buttons`);
-  };
-
-  const saveSettings = (newSettings, newTemplates) => {
-    setSettings(newSettings);
-    setItemTemplates(newTemplates);
-    // An invoice that hasn't been saved yet picks up the new details straight away.
-    if (!invoice.id) {
-      setInvoice((prev) => ({
-        ...prev,
-        ...newSettings.business,
-        ...newSettings.bank,
-        signatureName: newSettings.signatureName,
-        invoiceNumber:
-          prev.invoiceNumber === formatInvoiceNumber(settings) ? formatInvoiceNumber(newSettings) : prev.invoiceNumber,
-      }));
-    }
-    showToast('Settings saved');
-  };
-
   const openSettings = (tab = 'business') => {
     setSettingsTab(tab);
     setModal('settings');
   };
 
-  // ---- photo scan --------------------------------------------------------
-  const openScan = (files = []) => setScanFiles(files);
+  const actions = useInvoiceActions(data, { goToEditor, notify });
+  useKeyboardShortcut('s', actions.saveInvoice);
 
-  const addScannedItems = ({ items, clientId }) => {
-    const client = clientId ? clients.find((c) => c.id === clientId) : null;
-    setInvoice((prev) => ({ ...prev, items: [...prev.items, ...items] }));
-    if (client) applyClient(client);
-    setMobileView('edit');
-    showToast(
-      `Added ${items.length} item${items.length === 1 ? '' : 's'} from photo${client ? ` · Bill to ${client.name}` : ''}`
-    );
-  };
+  // ---- derived values -----------------------------------------------------
+  const total = useAnimatedNumber(calcTotals(invoice).total);
+  const stats = useMemo(() => computeStats(invoices), [invoices]);
+  const suggestions = useMemo(
+    () =>
+      buildSuggestions({
+        invoices,
+        currentItems: invoice.items,
+        itemTemplates,
+        defaultTruckNo: settings.defaultTruckNo,
+      }),
+    [invoices, invoice.items, itemTemplates, settings.defaultTruckNo]
+  );
 
-  // Drop or paste an image anywhere on the page to scan it
-  useEffect(() => {
-    if (!FEATURES.scan) return undefined;
-    let depth = 0;
-    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
-    const onEnter = (e) => {
-      if (!hasFiles(e) || scanFiles) return;
-      depth += 1;
-      setGlobalDrag(true);
-    };
-    const onLeave = (e) => {
-      if (!hasFiles(e)) return;
-      depth = Math.max(0, depth - 1);
-      if (!depth) setGlobalDrag(false);
-    };
-    const onOver = (e) => hasFiles(e) && e.preventDefault();
-    const onDrop = (e) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      depth = 0;
-      setGlobalDrag(false);
-      if (scanFiles) return; // the scanner handles its own drops
-      const imgs = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
-      if (imgs.length) setScanFiles(imgs);
-    };
-    const onPaste = (e) => {
-      if (scanFiles || modal) return;
-      const imgs = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'));
-      if (imgs.length) {
-        e.preventDefault();
-        setScanFiles(imgs);
-      }
-    };
-    window.addEventListener('dragenter', onEnter);
-    window.addEventListener('dragleave', onLeave);
-    window.addEventListener('dragover', onOver);
-    window.addEventListener('drop', onDrop);
-    window.addEventListener('paste', onPaste);
-    return () => {
-      window.removeEventListener('dragenter', onEnter);
-      window.removeEventListener('dragleave', onLeave);
-      window.removeEventListener('dragover', onOver);
-      window.removeEventListener('drop', onDrop);
-      window.removeEventListener('paste', onPaste);
-    };
-  }, [scanFiles, modal]);
-
-  // ---- export ------------------------------------------------------------
+  // ---- print / export -----------------------------------------------------
   const title = `Invoice ${invoice.invoiceNumber} - ${invoice.clientName || invoice.companyName}`;
   const fileName = `invoice-${(invoice.invoiceNumber || 'draft').replace(/[\\/:*?"<>|\s]+/g, '-')}.html`;
-
-  // Ctrl/Cmd + S saves
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault();
-        saveInvoice();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [saveInvoice]);
-
-  const doExport = () => downloadInvoiceHTML(previewRef.current, title, fileName);
   const doPrint = () => printInvoice(previewRef.current, title);
+  const doExport = () => downloadInvoiceHTML(previewRef.current, title, fileName);
 
-  const statusPill = invoice.id ? (
-    isDirty ? (
-      <span className="pill pill-warning">
-        <span className="dot" />
-        Unsaved changes
-      </span>
-    ) : (
-      <span className="pill pill-success">
-        <Check size={12} strokeWidth={3} />
-        Saved
-      </span>
-    )
-  ) : (
-    <span className="pill pill-neutral">
-      <span className="dot" />
-      Draft
-    </span>
-  );
+  // ---- photo scanning (feature flag) --------------------------------------
+  const openScan = useCallback((files = []) => setScanFiles(files), []);
+  const dragging = useImageDrop({ enabled: FEATURES.scan, paused: Boolean(scanFiles || modal), onImages: openScan });
+
+  // ---- phone navigation ---------------------------------------------------
+  const tabView = page === 'invoices' ? 'invoices' : mobileView;
+  const onTabChange = (view) => {
+    if (view === 'invoices') {
+      setPage('invoices');
+    } else {
+      setPage('editor');
+      setMobileView(view);
+    }
+  };
+  const moreActions = [
+    { icon: Plus, label: 'New invoice', onClick: actions.newInvoice },
+    { icon: Printer, label: 'Print / Save as PDF', onClick: doPrint },
+    { icon: Download, label: 'Export HTML file', onClick: doExport },
+    { icon: SettingsIcon, label: 'Settings', onClick: () => openSettings() },
+  ];
 
   return (
     <div className={`app view-${mobileView}`}>
-      {/* ---------------- Top bar ---------------- */}
-      <header className="topbar">
-        <div className="topbar-left">
-          <div className="logo" aria-hidden="true">
-            <FileText size={18} strokeWidth={2.2} />
-          </div>
-          <div className="doc-title">
-            <div className="doc-title-row">
-              <h1>{invoice.invoiceNumber || 'Untitled invoice'}</h1>
-              {statusPill}
-            </div>
-            <div className="doc-sub">
-              {invoice.clientName || 'No client selected'}
-              <span className="sep">·</span>
-              <span className="tnum">{formatCurrency(animatedTotal)}</span>
-            </div>
-          </div>
-        </div>
+      {IS_DEMO && <DemoBanner />}
 
-        <div className="topbar-stats">
-          <div className="stat">
-            <span>This month</span>
-            <strong className="tnum">{formatCurrency(stats.monthTotal)}</strong>
-          </div>
-          <div className="stat">
-            <span>Unpaid ({stats.unpaidCount})</span>
-            <strong className="tnum">{formatCurrency(stats.unpaidTotal)}</strong>
-          </div>
-        </div>
+      <TopBar
+        invoice={invoice}
+        total={total}
+        stats={stats}
+        isSaved={actions.isSaved}
+        isDirty={actions.isDirty}
+        page={page}
+        invoiceCount={invoices.length}
+        cloud={cloud}
+        sync={store.sync}
+        showScan={FEATURES.scan}
+        onNavigate={setPage}
+        onOpenClients={() => setModal('clients')}
+        onOpenSettings={() => openSettings()}
+        onScan={() => openScan()}
+        onPrint={doPrint}
+        onExport={doExport}
+        onNew={actions.newInvoice}
+        onSave={actions.saveInvoice}
+      />
 
-        <nav className="topbar-actions">
-          <div className="nav-tabs hide-mobile" role="tablist">
-            <button className={page === 'editor' ? 'active' : ''} onClick={() => setPage('editor')}>
-              <PencilLine />
-              Editor
-            </button>
-            <button className={page === 'invoices' ? 'active' : ''} onClick={() => setPage('invoices')}>
-              <FolderOpen />
-              Invoices{invoices.length > 0 && <span className="count">{invoices.length}</span>}
-            </button>
-          </div>
-          <span
-            className={`sync-dot hide-mobile sync-${cloudUser.user ? sync : 'local'}`}
-            title={cloudUser.user ? `Cloud: ${sync}` : 'Saved on this device only'}
-            onClick={() => setPage('invoices')}
-          >
-            {cloudUser.user && sync !== 'error' ? <Cloud size={16} /> : <CloudOff size={16} />}
-          </span>
-          <button className="btn btn-ghost hide-mobile" onClick={() => setModal('clients')}>
-            <Users />
-            Clients
-          </button>
-          <button
-            className="btn btn-ghost btn-icon hide-mobile"
-            onClick={() => openSettings('business')}
-            title="Settings"
-            aria-label="Settings"
-          >
-            <SettingsIcon />
-          </button>
-          <span className="divider hide-mobile" />
-          {FEATURES.scan && (
-            <button className="btn btn-light hide-mobile" onClick={() => openScan()}>
-              📷 Scan
-            </button>
-          )}
-          <button className="btn btn-light hide-mobile" onClick={doPrint} title="Print, or choose 'Save as PDF'">
-            <Printer />
-            Print
-          </button>
-          <button className="btn btn-light hide-mobile" onClick={doExport} title="Download as an HTML file">
-            <Download />
-            Export
-          </button>
-          <button
-            className="btn btn-light btn-icon-mobile"
-            onClick={newInvoice}
-            title="New invoice"
-            aria-label="New invoice"
-          >
-            <Plus />
-            <span className="hide-mobile">New</span>
-          </button>
-          <button className="btn hide-mobile" onClick={saveInvoice} title="Save (Ctrl+S)">
-            <Save />
-            Save<span className="kbd">Ctrl S</span>
-          </button>
-        </nav>
-      </header>
-
-      {/* ---------------- Workspace ---------------- */}
       {page === 'invoices' && (
         <main className="page-area">
           <InvoicesPage
             invoices={invoices}
             currentId={invoice.id}
-            onEdit={openInvoice}
-            onDuplicate={duplicateInvoice}
-            onDelete={deleteInvoice}
-            onTogglePaid={togglePaid}
-            onNew={newInvoice}
-            cloud={cloudUser}
-            sync={sync}
+            onEdit={actions.openInvoice}
+            onDuplicate={actions.duplicateInvoice}
+            onDelete={actions.deleteInvoice}
+            onTogglePaid={actions.togglePaid}
+            onNew={actions.newInvoice}
+            cloud={cloud}
+            sync={store.sync}
           />
         </main>
       )}
@@ -532,14 +145,14 @@ function App() {
             clients={clients}
             itemTemplates={itemTemplates}
             suggestions={suggestions}
+            isDirty={actions.isDirty}
+            isSaved={actions.isSaved}
+            onSave={actions.saveInvoice}
             onManageClients={() => setModal('clients')}
-            onSaveClient={saveClientFromInvoice}
-            onSaveTemplate={saveTemplateFromItem}
+            onSaveClient={actions.saveClientFromInvoice}
+            onSaveTemplate={actions.saveTemplateFromItem}
             onOpenSettings={openSettings}
             onOpenScan={FEATURES.scan ? () => openScan() : null}
-            onSave={saveInvoice}
-            isDirty={isDirty}
-            isSaved={!!invoice.id}
           />
         </section>
         <section className="pane pane-preview" aria-label="Preview">
@@ -553,101 +166,20 @@ function App() {
         </section>
       </main>
 
-      {/* ---------------- Mobile tab bar ---------------- */}
-      <nav className="tabbar" aria-label="Main">
-        <button
-          className={page === 'editor' && mobileView === 'edit' ? 'active' : ''}
-          onClick={() => {
-            setPage('editor');
-            setMobileView('edit');
-          }}
-        >
-          <PencilLine />
-          <span>Edit</span>
-        </button>
-        <button
-          className={page === 'editor' && mobileView === 'preview' ? 'active' : ''}
-          onClick={() => {
-            setPage('editor');
-            setMobileView('preview');
-          }}
-        >
-          <Eye />
-          <span>Preview</span>
-        </button>
-        <button className={page === 'invoices' ? 'active' : ''} onClick={() => setPage('invoices')}>
-          <FolderOpen />
-          <span>Invoices</span>
-          {invoices.length > 0 && <i className="tab-badge">{invoices.length}</i>}
-        </button>
-        <button onClick={() => setModal('clients')}>
-          <Users />
-          <span>Clients</span>
-        </button>
-        <button onClick={() => setSheet(true)}>
-          <MoreHorizontal />
-          <span>More</span>
-        </button>
-      </nav>
-
-      {/* "More" action sheet (mobile) */}
-      {sheet && (
-        <div className="sheet-backdrop" onClick={() => setSheet(false)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()} role="menu">
-            <div className="sheet-handle" />
-            <button
-              className="sheet-item"
-              onClick={() => {
-                setSheet(false);
-                newInvoice();
-              }}
-            >
-              <Plus />
-              New invoice
-            </button>
-            <button
-              className="sheet-item"
-              onClick={() => {
-                setSheet(false);
-                doPrint();
-              }}
-            >
-              <Printer />
-              Print / Save as PDF
-            </button>
-            <button
-              className="sheet-item"
-              onClick={() => {
-                setSheet(false);
-                doExport();
-              }}
-            >
-              <Download />
-              Export HTML file
-            </button>
-            <button
-              className="sheet-item"
-              onClick={() => {
-                setSheet(false);
-                openSettings('business');
-              }}
-            >
-              <SettingsIcon />
-              Settings
-            </button>
-            <button className="sheet-item muted-item" onClick={() => setSheet(false)}>
-              <X />
-              Close
-            </button>
-          </div>
-        </div>
-      )}
+      <TabBar
+        view={tabView}
+        invoiceCount={invoices.length}
+        onChange={onTabChange}
+        onOpenClients={() => setModal('clients')}
+        onOpenMore={() => setSheetOpen(true)}
+      />
+      {sheetOpen && <MoreSheet actions={moreActions} onClose={() => setSheetOpen(false)} />}
 
       {modal === 'clients' && (
         <ClientManager
           clients={clients}
           setClients={setClients}
-          onUseClient={applyClient}
+          onUseClient={actions.applyClient}
           locations={settings.locations}
           onClose={() => setModal(null)}
         />
@@ -657,7 +189,7 @@ function App() {
           settings={settings}
           itemTemplates={itemTemplates}
           initialTab={settingsTab}
-          onSave={saveSettings}
+          onSave={actions.saveSettings}
           onClose={() => setModal(null)}
         />
       )}
@@ -671,25 +203,16 @@ function App() {
           suggestions={suggestions}
           currentClientId={invoice.clientId}
           lastItem={invoice.items[invoice.items.length - 1]}
-          onAdd={addScannedItems}
+          onAdd={({ items, clientId }) => {
+            actions.addItems(items, clientId);
+            goToEditor();
+          }}
           onClose={() => setScanFiles(null)}
         />
       )}
+      {dragging && <DropOverlay />}
 
-      {globalDrag && (
-        <div className="global-drop">
-          <div>Drop the photo to read it</div>
-        </div>
-      )}
-
-      {toast && (
-        <div className="toast" key={toast} role="status">
-          <span className="toast-icon">
-            <Check size={14} strokeWidth={3} />
-          </span>
-          {toast}
-        </div>
-      )}
+      <Toast message={toast} />
     </div>
   );
 }

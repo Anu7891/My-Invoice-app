@@ -1,6 +1,10 @@
 // Small wrapper around localStorage so the app never crashes if storage is
 // unavailable (private mode, quota exceeded, etc.).
-const PREFIX = 'invoiceApp.';
+import { IS_DEMO } from 'config/env';
+
+// Demo mode keeps its data separate from real data.
+export const STORAGE_PREFIX = IS_DEMO ? 'invoiceApp.demo.' : 'invoiceApp.';
+const PREFIX = STORAGE_PREFIX;
 
 export const STORAGE_KEYS = {
   settings: 'settings',
@@ -45,4 +49,15 @@ export function importAllData(obj) {
   Object.values(STORAGE_KEYS).forEach((k) => {
     if (obj[k] !== undefined && obj[k] !== null) saveData(k, obj[k]);
   });
+}
+
+/** Removes every key for the current mode (used by "Reset demo"). */
+export function clearAllData() {
+  try {
+    Object.keys(window.localStorage)
+      .filter((k) => k.startsWith(PREFIX))
+      .forEach((k) => window.localStorage.removeItem(k));
+  } catch (e) {
+    /* storage unavailable — nothing to clear */
+  }
 }

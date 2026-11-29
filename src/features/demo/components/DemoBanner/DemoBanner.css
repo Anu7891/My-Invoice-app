@@ -1,0 +1,36 @@
+.demo-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: linear-gradient(90deg, var(--brand-600), var(--brand-500));
+  color: #fff;
+  font-size: 13px;
+}
+
+.demo-banner > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.demo-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.demo-banner .btn-ghost {
+  --btn-fg: #fff;
+  --btn-bg-hover: rgba(255, 255, 255, 0.15);
+}
+
+@media (max-width: 900px) {
+  .demo-banner {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+
+  .demo-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

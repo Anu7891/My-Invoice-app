@@ -1,124 +1,135 @@
-# Invoice App
+<div align="center">
 
-Invoice maker for transport & logistics billing — trips, weights, rates, GST — with a live A4 preview,
-print/PDF/HTML export, a searchable invoice list, and a free cloud database so the same data is
-available on phone and computer.
+# 🧾 Invoice App
 
-**Production:** <https://invoice-react-app-three.vercel.app> — deployed automatically from `master`.
+**Fast, mobile-friendly invoicing for transport & logistics businesses.**
+Trips, weights, rates and GST in, a clean printable A4 invoice out.
 
-| Area    | Tech                                                                            |
-| ------- | ------------------------------------------------------------------------------- |
-| UI      | React 18 (Create React App), plain CSS with design tokens, `lucide-react` icons |
-| Data    | Firebase Firestore + Google sign-in (free Spark plan), offline cache            |
-| Hosting | Vercel (Git integration) · CI on GitHub Actions                                 |
-| Quality | ESLint (zero warnings), Prettier, Jest + Testing Library                        |
+[![CI](https://github.com/Anu7891/My-Invoice-app/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Anu7891/My-Invoice-app/actions/workflows/ci.yml)
+[![Deployed on Vercel](https://img.shields.io/badge/deployed%20on-Vercel-000?logo=vercel)](https://invoice-react-app-three.vercel.app)
+![React 18](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Firestore-ffca28?logo=firebase&logoColor=black)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+### [▶ Try the live demo](https://invoice-react-app-three.vercel.app/?demo) · [Open the app](https://invoice-react-app-three.vercel.app)
+
+<sub>The demo loads sample data for a fictional company — no sign-up, nothing is saved to the cloud.</sub>
+
+<img src="docs/screenshots/demo.gif" alt="Editing an invoice, saving it and managing invoices" width="900" />
+
+</div>
 
 ---
 
+## Screenshots
+
+| Editor with live A4 preview                    | Invoices list                                      |
+| ---------------------------------------------- | -------------------------------------------------- |
+| ![Editor](docs/screenshots/desktop-editor.png) | ![Invoices](docs/screenshots/desktop-invoices.png) |
+
+**On a phone** — edit, preview the exact A4 page, and manage invoices from the bottom tab bar:
+
+![Mobile screens](docs/screenshots/mobile.png)
+
+## Features
+
+- **Live A4 preview** that matches the printed page exactly; **Print / Save as PDF** and standalone **HTML export**
+- **Trips made quick** — quick-add templates, route & truck carried over from the previous trip,
+  quantity calculated from weight (29065 kg → 29.065 t), rate dropdown (₹300–₹900 or custom)
+- **Clients** with saved details and a default "From" place (e.g. Abhishek Ispat → Ichchapore)
+- **Invoices list** — search by number, client, truck or place; filter paid/unpaid; edit, duplicate, delete
+- **Totals at a glance** — this month, unpaid, all-time; GST and amount in words
+- **Auto numbering** (`INV-001`, `KS/25-26/012`, …) that keeps itself ahead of the highest number used
+- **Cloud sync** with Google sign-in — same data on phone and computer, works offline
+- **Responsive** — two-pane desktop layout, native-feeling mobile tab bar and sheets
+- Photo scanning of weighbridge slips (free, offline OCR) behind a feature flag
+
+## Tech stack
+
+| Area    | Choice                                                                                 |
+| ------- | -------------------------------------------------------------------------------------- |
+| UI      | React 18 (Create React App), plain CSS with design tokens, `lucide-react` icons, Inter |
+| Data    | Firebase Firestore + Google sign-in (free Spark plan), browser storage when signed out |
+| Hosting | Vercel (Git integration) — production from `master`, previews for every branch / PR    |
+| Quality | ESLint (zero warnings), Prettier, Jest + Testing Library, GitHub Actions CI            |
+
 ## Getting started
 
-Prerequisites: **Node 20+** (`.nvmrc` pins 22) and npm.
+Requires **Node 20+** (`.nvmrc` pins 22).
 
 ```bash
 git clone https://github.com/Anu7891/My-Invoice-app.git
 cd My-Invoice-app
 npm install
-npm start            # http://localhost:3000
+npm start                 # http://localhost:3000  ·  add ?demo for sample data
 ```
-
-### Scripts
 
 | Command                | What it does                                                             |
 | ---------------------- | ------------------------------------------------------------------------ |
 | `npm start`            | Dev server with hot reload                                               |
 | `npm run build`        | Production build into `build/`                                           |
 | `npm test`             | Unit tests in watch mode (`-- --watchAll=false` for a single run)        |
-| `npm run lint`         | ESLint, fails on any warning                                             |
-| `npm run lint:fix`     | Auto-fix lint issues                                                     |
-| `npm run format`       | Format everything with Prettier                                          |
-| `npm run format:check` | Check formatting (used in CI)                                            |
-| `npm run verify`       | Everything CI runs: lint → format check → tests → build                  |
-| `npm run deploy:rules` | Publish `firestore.rules` to Firebase (needs `npx firebase-tools login`) |
-
-Run `npm run verify` before pushing — it is exactly what CI checks.
-
----
+| `npm run lint`         | ESLint — fails on any warning (`lint:fix` to auto-fix)                   |
+| `npm run format`       | Prettier (`format:check` in CI)                                          |
+| `npm run verify`       | **Everything CI runs**: lint → format check → tests → build              |
+| `npm run deploy:rules` | Publish `firestore.rules` to Firebase (after `npx firebase-tools login`) |
 
 ## Project structure
 
-Feature-based layout. Imports are absolute from `src/` (configured in `jsconfig.json`), e.g.
-`import Modal from 'components/ui/Modal'`. Files inside the same folder import each other relatively.
+Feature-based layout with absolute imports from `src/` (`import Card from 'components/ui/Card'`).
+See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the data flow and design decisions.
 
 ```
 src/
-├── app/                     # App shell: layout, navigation, top-level state (App.jsx)
-├── components/ui/           # Reusable, feature-agnostic UI (Modal, SelectOrCustom, ZoomImage)
-├── features/                # One folder per business feature
+├── app/                         App shell
+│   ├── App.jsx                  composes pages, overlays and navigation (no business logic)
+│   ├── hooks/                   useAppData (all persistent data) · useInvoiceActions (save, open, duplicate…)
+│   └── layout/                  TopBar · TabBar (phones) · MoreSheet
+├── components/ui/               Reusable, feature-agnostic UI: Card, Field, Modal, Toast, SelectOrCustom, ZoomImage
+├── features/                    One folder per business feature
 │   ├── invoices/
-│   │   ├── components/      # InvoiceEditor, InvoicePreview, InvoicesPage
-│   │   └── lib/             # Pure logic: totals, numbering, formatting, export/print (+ tests)
-│   ├── clients/components/  # ClientManager
-│   ├── settings/components/ # SettingsPanel
-│   └── scan/                # Photo/OCR scanning (behind a feature flag)
+│   │   ├── components/          InvoiceEditor (+ sections/), InvoicePreview, InvoicesPage
+│   │   └── lib/                 Pure logic + tests: invoice.js, items.js, insights.js, exportInvoice.js
+│   ├── clients/                 ClientManager
+│   ├── settings/                SettingsPanel
+│   ├── cloud/                   CloudCard (sign-in & sync status)
+│   ├── demo/                    Demo mode data & banner
+│   └── scan/                    Photo/OCR scanning (feature flag)
 ├── services/
-│   ├── firebase/            # Firestore/Auth wrapper, config, sync hooks (+ tests)
-│   └── storage.js           # localStorage + backup/restore
-├── hooks/                   # Generic hooks (usePersistentState, useAnimatedNumber)
-├── lib/                     # Tiny shared helpers (number parsing)
-├── config/features.js       # Feature flags
-├── styles/global.css        # Design tokens & base styles
-└── index.js                 # Entry point
+│   ├── firebase/                Firestore/Auth wrapper, config, sync hooks (+ tests)
+│   └── storage.js               Browser storage, backup & restore
+├── hooks/                       Generic hooks: usePersistentState, useToast, useKeyboardShortcut, useAnimatedNumber
+├── lib/                         Tiny shared helpers
+├── config/                      env.js (demo flag) · features.js (feature flags)
+└── styles/global.css            Design tokens, base elements, utilities
 ```
 
-Conventions:
+**Conventions**
 
-- **Components** live in `PascalCase/` folders with `Component.jsx`, its CSS, and an `index.js` re-export.
-- **`components/ui` never imports from `features/`**; features may import from `components`, `services`, `hooks`, `lib`.
-- **Business logic stays in `lib/`** as pure functions with unit tests next to them (`*.test.js`).
-- Feature flags live in `src/config/features.js` (e.g. `scan: false` hides photo scanning).
-
----
+- Each component lives in a `PascalCase/` folder: `Component.jsx` + `Component.css` + `index.js`.
+- `components/ui` never imports from `features/`. Features use `components`, `services`, `hooks`, `lib`.
+- Business rules are **pure functions in `lib/`** with unit tests next to them; components stay thin.
+- Keep component files small (≈250 lines max) — split into sections or hooks instead.
 
 ## Deployment
 
-Vercel is connected to this GitHub repository:
+| Push to               | Result                                                              |
+| --------------------- | ------------------------------------------------------------------- |
+| `master`              | **Production** → <https://invoice-react-app-three.vercel.app>       |
+| any other branch / PR | **Preview** deployment with its own URL, linked on the pull request |
 
-| Push to               | Result                                                     |
-| --------------------- | ---------------------------------------------------------- |
-| `master`              | **Production** deploy → invoice-react-app-three.vercel.app |
-| any other branch / PR | **Preview** deploy with its own URL (linked on the PR)     |
+CI (`.github/workflows/ci.yml`) runs lint, format check, tests and build on every push and PR.
+`vercel.json` holds build settings, SPA rewrites, caching and security headers.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, format check, tests and build on every push
-and pull request. `vercel.json` holds the build settings, SPA rewrites, caching and security headers.
+**Firebase:** project `my-invoice-app-287f5` (Firestore in Mumbai, Google sign-in). The web config in
+`src/services/firebase/config.js` only identifies the project; access is protected by `firestore.rules`
+(each user can read/write only `users/{uid}/…`). A new domain must be added under Firebase → Authentication →
+Settings → **Authorized domains** before Google sign-in works there.
 
-Recommended flow: create a branch → open a PR → check the CI result and the Vercel preview → merge to `master`.
+## Contributing
 
-### Cloud database (Firebase)
+See [CONTRIBUTING.md](CONTRIBUTING.md) — branch, `npm run verify`, open a PR, check the Vercel preview, merge.
 
-- Project: `my-invoice-app-287f5` (Firestore in `asia-south1`, Google sign-in).
-- Web config: `src/services/firebase/config.js` — these values identify the project and are not secret.
-  Override them locally with `REACT_APP_FIREBASE_*` in a `.env` file (see `.env.example`; `.env` is git-ignored).
-- Security: `firestore.rules` — each signed-in user can only read/write `users/{uid}/…`.
-- New domains (e.g. a custom domain on Vercel) must be added in Firebase → Authentication → Settings →
-  **Authorized domains**, otherwise Google sign-in is blocked there.
+## License
 
-Data layout:
-
-```
-users/{uid}/invoices/{invoiceId}   one document per invoice
-users/{uid}/meta/clients           { list: [...] }
-users/{uid}/meta/settings          { settings, itemTemplates }
-```
-
-Without signing in, everything is stored in the browser (localStorage); Settings → Backup exports it as JSON.
-
----
-
-## Features
-
-- Editor with live A4 preview; print / save as PDF; standalone HTML export
-- Clients with default "From" location (e.g. Abhishek Ispat → Ichchapore)
-- Quick-add item templates, rate dropdown (₹300–₹900 + custom), quantity from weight, GST, amount in words
-- Auto invoice numbering, duplicate, paid/unpaid tracking, search & filters
-- Responsive: desktop two-pane layout, mobile tab bar and full-screen sheets
-- Photo scanning of weighbridge slips (free, offline OCR) — disabled by default via feature flag
+[MIT](LICENSE) © Anubhav Singh

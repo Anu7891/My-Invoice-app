@@ -1,1 +1,1 @@
-export { default, CloudCard } from './InvoicesPage';
+export { default } from './InvoicesPage';

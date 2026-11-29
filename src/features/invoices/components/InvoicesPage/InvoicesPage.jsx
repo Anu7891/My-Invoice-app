@@ -1,80 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  Cloud,
-  CloudOff,
-  Copy,
-  FileText,
-  LogOut,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { Copy, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import './InvoicesPage.css';
-import { calcTotals, formatCurrency, formatDate, todayISO } from 'features/invoices/lib/invoice';
-
-const SYNC_TEXT = {
-  synced: 'Synced to cloud',
-  pending: 'Saving to cloud…',
-  connecting: 'Connecting…',
-  offline: 'Offline — will sync when online',
-  error: 'Cloud error — saved on this device',
-  local: 'Saved on this device only',
-};
-
-/** Cloud database status / sign-in card. */
-export const CloudCard = ({ cloud, sync, compact }) => {
-  if (!cloud.configured) {
-    return (
-      <div className="cloud-card is-off">
-        <CloudOff size={18} />
-        <div>
-          <strong>Saved on this device only</strong>
-          <span>
-            Connect the free cloud database (Firebase) to see your invoices on phone &amp; computer — see README →
-            "Cloud database".
-          </span>
-        </div>
-      </div>
-    );
-  }
-  if (!cloud.user) {
-    return (
-      <div className="cloud-card">
-        <Cloud size={18} />
-        <div>
-          <strong>Sign in to save invoices in the cloud</strong>
-          <span>Free · private to your Google account · same data on phone and computer.</span>
-          {cloud.error && <span className="cloud-error">{cloud.error}</span>}
-        </div>
-        <button className="btn" onClick={cloud.signIn} disabled={!cloud.ready}>
-          Sign in with Google
-        </button>
-      </div>
-    );
-  }
-  return (
-    <div className={`cloud-card is-on ${compact ? 'compact' : ''}`}>
-      {sync === 'synced' ? (
-        <CheckCircle2 size={18} />
-      ) : sync === 'error' ? (
-        <CloudOff size={18} />
-      ) : (
-        <RefreshCw size={18} className={sync === 'pending' || sync === 'connecting' ? 'spin' : ''} />
-      )}
-      <div>
-        <strong>{SYNC_TEXT[sync] || 'Cloud'}</strong>
-        <span>{cloud.user.email}</span>
-      </div>
-      <button className="btn btn-ghost btn-sm" onClick={cloud.signOut}>
-        <LogOut />
-        Sign out
-      </button>
-    </div>
-  );
-};
+import CloudCard from 'features/cloud/components/CloudCard';
+import { calcTotals, formatCurrency, formatDate } from 'features/invoices/lib/invoice';
+import { computeStats, filterInvoices } from 'features/invoices/lib/insights';
+import StatusToggle from './StatusToggle';
 
 const InvoicesPage = ({ invoices, currentId, onEdit, onDuplicate, onDelete, onTogglePaid, onNew, cloud, sync }) => {
   const [q, setQ] = useState('');
@@ -88,55 +18,12 @@ const InvoicesPage = ({ invoices, currentId, onEdit, onDuplicate, onDelete, onTo
     [invoices]
   );
 
-  const month = todayISO().slice(0, 7);
-  const stats = useMemo(() => {
-    const sum = (list) => list.reduce((s, r) => s + r.total, 0);
-    const unpaid = rows.filter((r) => r.inv.status !== 'paid');
-    const thisMonth = rows.filter((r) => (r.inv.invoiceDate || '').startsWith(month));
-    return {
-      all: sum(rows),
-      unpaid: sum(unpaid),
-      unpaidCount: unpaid.length,
-      month: sum(thisMonth),
-      monthCount: thisMonth.length,
-    };
-  }, [rows, month]);
-
-  const needle = q.trim().toLowerCase();
-  const shown = rows
-    .filter(({ inv }) => !client || inv.clientName === client)
-    .filter(({ inv }) => status === 'all' || (status === 'paid' ? inv.status === 'paid' : inv.status !== 'paid'))
-    .filter(({ inv }) => {
-      if (!needle) return true;
-      return [
-        inv.invoiceNumber,
-        inv.clientName,
-        ...inv.items.map((i) => `${i.title} ${i.truckNo} ${i.fromLocation} ${i.toLocation}`),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle);
-    })
-    .sort(
-      (a, b) =>
-        (b.inv.invoiceDate || '').localeCompare(a.inv.invoiceDate || '') ||
-        (b.inv.invoiceNumber || '').localeCompare(a.inv.invoiceNumber || '')
-    );
+  const stats = useMemo(() => computeStats(invoices), [invoices]);
+  const shown = filterInvoices(rows, { query: q, client, status });
 
   const confirmDelete = (inv) => {
     if (window.confirm(`Delete invoice ${inv.invoiceNumber}? This cannot be undone.`)) onDelete(inv);
   };
-
-  const StatusBadge = ({ inv }) => (
-    <button
-      className={`status-toggle ${inv.status === 'paid' ? 'is-paid' : 'is-unpaid'}`}
-      onClick={() => onTogglePaid(inv)}
-      title={`Mark as ${inv.status === 'paid' ? 'unpaid' : 'paid'}`}
-    >
-      <span className="dot" />
-      {inv.status === 'paid' ? 'Paid' : 'Unpaid'}
-    </button>
-  );
 
   return (
     <div className="inv-page">
@@ -156,21 +43,21 @@ const InvoicesPage = ({ invoices, currentId, onEdit, onDuplicate, onDelete, onTo
       <div className="inv-stats">
         <div className="inv-stat">
           <span>Total billed</span>
-          <strong className="tnum">{formatCurrency(stats.all)}</strong>
+          <strong className="tnum">{formatCurrency(stats.allTotal)}</strong>
           <small>
             {invoices.length} invoice{invoices.length === 1 ? '' : 's'}
           </small>
         </div>
         <div className="inv-stat">
           <span>This month</span>
-          <strong className="tnum">{formatCurrency(stats.month)}</strong>
+          <strong className="tnum">{formatCurrency(stats.monthTotal)}</strong>
           <small>
             {stats.monthCount} invoice{stats.monthCount === 1 ? '' : 's'}
           </small>
         </div>
         <div className="inv-stat is-warning">
           <span>Unpaid</span>
-          <strong className="tnum">{formatCurrency(stats.unpaid)}</strong>
+          <strong className="tnum">{formatCurrency(stats.unpaidTotal)}</strong>
           <small>
             {stats.unpaidCount} invoice{stats.unpaidCount === 1 ? '' : 's'}
           </small>
@@ -266,7 +153,7 @@ const InvoicesPage = ({ invoices, currentId, onEdit, onDuplicate, onDelete, onTo
                       <span className="cell-main tnum">{formatCurrency(total)}</span>
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <StatusBadge inv={inv} />
+                      <StatusToggle invoice={inv} onToggle={onTogglePaid} />
                     </td>
                     <td className="actions-col" onClick={(e) => e.stopPropagation()}>
                       <div className="row-actions">
@@ -312,7 +199,7 @@ const InvoicesPage = ({ invoices, currentId, onEdit, onDuplicate, onDelete, onTo
                     </div>
                   </button>
                   <div className="inv-card-actions">
-                    <StatusBadge inv={inv} />
+                    <StatusToggle invoice={inv} onToggle={onTogglePaid} />
                     <div className="row-actions">
                       <button className="tool" onClick={() => onDuplicate(inv)} aria-label="Duplicate">
                         <Copy size={18} />

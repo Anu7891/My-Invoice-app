@@ -1,0 +1,102 @@
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-xs);
+  animation: rise-in 0.3s var(--ease) both;
+}
+
+.card-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 14px 18px;
+  background: none;
+  border: none;
+  text-align: left;
+  border-bottom: 1px solid var(--gray-150);
+}
+
+button.card-head {
+  cursor: pointer;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+}
+
+button.card-head:hover {
+  background: var(--gray-25);
+}
+
+.card.is-closed .card-head {
+  border-bottom-color: transparent;
+  border-radius: var(--r-xl);
+}
+
+.card-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--brand-50);
+  color: var(--brand-600);
+  flex-shrink: 0;
+}
+
+.card-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--gray-900);
+}
+
+.card-subtitle {
+  font-size: 12.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.card-body {
+  padding: 18px;
+}
+
+.card-body > :last-child {
+  margin-bottom: 0;
+}
+
+.chev {
+  color: var(--gray-400);
+  transition: transform 0.2s var(--ease);
+  flex-shrink: 0;
+}
+
+.chev.up {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 900px) {
+  .card {
+    border-radius: var(--r-lg);
+  }
+
+  .card-head {
+    padding: 12px 12px 12px 14px;
+  }
+
+  .card-body {
+    padding: 14px;
+  }
+}
