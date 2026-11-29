@@ -4,12 +4,15 @@ import InvoiceEditor from './components/InvoiceEditor';
 import InvoicePreview from './components/InvoicePreview';
 import ClientManager from './components/ClientManager';
 import SettingsPanel from './components/SettingsPanel';
-import InvoiceHistory from './components/InvoiceHistory';
+import InvoicesPage from './components/InvoicesPage';
+import { useCloudUser, useInvoiceStore, useMetaSync } from './hooks/useCloud';
 import ScanSlip from './components/ScanSlip';
 import useAnimatedNumber from './hooks/useAnimatedNumber';
 import { FEATURES } from './features';
 import {
   Check,
+  Cloud,
+  CloudOff,
   Download,
   Eye,
   FileText,
@@ -44,7 +47,7 @@ import {
 } from './utils/invoice';
 
 // Fields compared to decide whether the open invoice has unsaved changes.
-const stripMeta = ({ savedAt, status, ...rest }) => rest;
+const stripMeta = ({ savedAt, status, updatedAt, createdAt, total, ...rest }) => rest;
 
 /** Most-used values first, for autocomplete. */
 const topValues = (values) => {
@@ -80,7 +83,23 @@ function App() {
     // eslint-disable-next-line
   }, []);
   const [itemTemplates, setItemTemplates] = usePersistentState(STORAGE_KEYS.itemTemplates, DEFAULT_ITEM_TEMPLATES);
-  const [invoices, setInvoices] = usePersistentState(STORAGE_KEYS.invoices, []);
+  // Invoices: free cloud database (Firebase) when signed in, otherwise this browser
+  const cloudUser = useCloudUser();
+  const { invoices, save: storeSave, patch: storePatch, remove: storeRemove, sync } = useInvoiceStore(cloudUser.user);
+
+  // Clients & settings follow you to every device too (when signed in)
+  useMetaSync(cloudUser.user, 'clients', clients, (d) => Array.isArray(d.list) && setClients(d.list), (v) => ({ list: v }));
+  const settingsBundle = useMemo(() => ({ settings: rawSettings, itemTemplates }), [rawSettings, itemTemplates]);
+  useMetaSync(
+    cloudUser.user,
+    'settings',
+    settingsBundle,
+    (d) => {
+      if (d.settings) setSettings(d.settings);
+      if (Array.isArray(d.itemTemplates)) setItemTemplates(d.itemTemplates);
+    },
+    (v) => v
+  );
   const [invoice, setInvoice] = usePersistentState(STORAGE_KEYS.draft, () => {
     // First run: a fresh invoice with the first client and the quick-add items.
     const inv = createInvoice(settings, clients[0]);
@@ -108,6 +127,7 @@ function App() {
   const [mobileView, setMobileView] = useState('edit');
   const [globalDrag, setGlobalDrag] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [page, setPage] = useState('editor'); // editor | invoices
   const previewRef = useRef(null);
 
   const showToast = useCallback((msg) => {
@@ -154,6 +174,8 @@ function App() {
     if (!confirmDiscard()) return;
     const client = clients.find((c) => c.id === invoice.clientId) || clients[0];
     setInvoice(createInvoice(settings, client));
+    setPage('editor');
+    setMobileView('edit');
     showToast(`New invoice ${formatInvoiceNumber(settings)}`);
   };
 
@@ -176,7 +198,7 @@ function App() {
       status: savedVersion ? savedVersion.status : 'unpaid',
       savedAt: new Date().toISOString(),
     };
-    setInvoices((list) => (isNew ? [...list, saved] : list.map((i) => (i.id === saved.id ? saved : i))));
+    storeSave(saved);
     setInvoice(saved);
 
     // Auto-increment the invoice counter
@@ -185,11 +207,14 @@ function App() {
       setSettings((s) => ({ ...s, nextInvoiceNumber: seq + 1 }));
     }
     showToast(isNew ? `Saved ${saved.invoiceNumber}` : `Updated ${saved.invoiceNumber}`);
-  }, [invoice, invoices, savedVersion, settings.nextInvoiceNumber, setInvoices, setInvoice, setSettings, showToast]);
+  }, [invoice, invoices, savedVersion, settings.nextInvoiceNumber, storeSave, setInvoice, setSettings, showToast]);
 
   const openInvoice = (inv) => {
     if (inv.id !== invoice.id && !confirmDiscard()) return;
-    setInvoice({ ...inv });
+    const { total, ...data } = inv;
+    setInvoice({ ...data });
+    setPage('editor');
+    setMobileView('edit');
   };
 
   const duplicateInvoice = (inv) => {
@@ -206,17 +231,20 @@ function App() {
       signatureDate: date,
       items: inv.items.map((it) => ({ ...it, id: newId() })),
     });
+    setPage('editor');
+    setMobileView('edit');
     showToast('Copied — edit and Save as a new invoice');
   };
 
   const deleteInvoice = (inv) => {
-    setInvoices((list) => list.filter((i) => i.id !== inv.id));
+    storeRemove(inv.id);
+    showToast(`Deleted ${inv.invoiceNumber}`);
     if (inv.id === invoice.id) setInvoice((cur) => ({ ...cur, id: null, status: 'draft' }));
   };
 
   const togglePaid = (inv) => {
     const status = inv.status === 'paid' ? 'unpaid' : 'paid';
-    setInvoices((list) => list.map((i) => (i.id === inv.id ? { ...i, status } : i)));
+    storePatch(inv.id, { status });
     if (inv.id === invoice.id) setInvoice((cur) => ({ ...cur, status }));
   };
 
@@ -399,9 +427,21 @@ function App() {
         </div>
 
         <nav className="topbar-actions">
-          <button className="btn btn-ghost hide-mobile" onClick={() => setModal('history')}>
-            <FolderOpen />Invoices{invoices.length > 0 && <span className="count">{invoices.length}</span>}
-          </button>
+          <div className="nav-tabs hide-mobile" role="tablist">
+            <button className={page === 'editor' ? 'active' : ''} onClick={() => setPage('editor')}>
+              <PencilLine />Editor
+            </button>
+            <button className={page === 'invoices' ? 'active' : ''} onClick={() => setPage('invoices')}>
+              <FolderOpen />Invoices{invoices.length > 0 && <span className="count">{invoices.length}</span>}
+            </button>
+          </div>
+          <span
+            className={`sync-dot hide-mobile sync-${cloudUser.user ? sync : 'local'}`}
+            title={cloudUser.user ? `Cloud: ${sync}` : 'Saved on this device only'}
+            onClick={() => setPage('invoices')}
+          >
+            {cloudUser.user && sync !== 'error' ? <Cloud size={16} /> : <CloudOff size={16} />}
+          </span>
           <button className="btn btn-ghost hide-mobile" onClick={() => setModal('clients')}>
             <Users />Clients
           </button>
@@ -428,7 +468,23 @@ function App() {
       </header>
 
       {/* ---------------- Workspace ---------------- */}
-      <main className="workspace">
+      {page === 'invoices' && (
+        <main className="page-area">
+          <InvoicesPage
+            invoices={invoices}
+            currentId={invoice.id}
+            onEdit={openInvoice}
+            onDuplicate={duplicateInvoice}
+            onDelete={deleteInvoice}
+            onTogglePaid={togglePaid}
+            onNew={newInvoice}
+            cloud={cloudUser}
+            sync={sync}
+          />
+        </main>
+      )}
+
+      <main className="workspace" hidden={page !== 'editor'}>
         <section className="pane pane-editor" aria-label="Editor">
           <InvoiceEditor
             invoice={invoice}
@@ -454,13 +510,13 @@ function App() {
 
       {/* ---------------- Mobile tab bar ---------------- */}
       <nav className="tabbar" aria-label="Main">
-        <button className={mobileView === 'edit' ? 'active' : ''} onClick={() => setMobileView('edit')}>
+        <button className={page === 'editor' && mobileView === 'edit' ? 'active' : ''} onClick={() => { setPage('editor'); setMobileView('edit'); }}>
           <PencilLine /><span>Edit</span>
         </button>
-        <button className={mobileView === 'preview' ? 'active' : ''} onClick={() => setMobileView('preview')}>
+        <button className={page === 'editor' && mobileView === 'preview' ? 'active' : ''} onClick={() => { setPage('editor'); setMobileView('preview'); }}>
           <Eye /><span>Preview</span>
         </button>
-        <button onClick={() => setModal('history')}>
+        <button className={page === 'invoices' ? 'active' : ''} onClick={() => setPage('invoices')}>
           <FolderOpen /><span>Invoices</span>
           {invoices.length > 0 && <i className="tab-badge">{invoices.length}</i>}
         </button>
@@ -495,17 +551,6 @@ function App() {
           itemTemplates={itemTemplates}
           initialTab={settingsTab}
           onSave={saveSettings}
-          onClose={() => setModal(null)}
-        />
-      )}
-      {modal === 'history' && (
-        <InvoiceHistory
-          invoices={invoices}
-          currentId={invoice.id}
-          onOpen={openInvoice}
-          onDuplicate={duplicateInvoice}
-          onDelete={deleteInvoice}
-          onTogglePaid={togglePaid}
           onClose={() => setModal(null)}
         />
       )}

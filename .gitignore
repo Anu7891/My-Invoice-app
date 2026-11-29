@@ -11,6 +11,7 @@
 
 # Misc
 .DS_Store
+.env
 .env.local
 .env.development.local
 .env.test.local
@@ -33,3 +34,8 @@ Thumbs.db
 
 # OCR files copied from node_modules by scripts/copy-ocr-assets.js
 /public/ocr
+
+# Firebase CLI cache & logs (created by npm run deploy)
+.firebase/
+firebase-debug.log
+firestore-debug.log

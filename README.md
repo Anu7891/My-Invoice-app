@@ -27,7 +27,48 @@ A modern React-based invoice editor that allows you to create professional invoi
 - **Responsive Design**: Works on desktop and mobile devices
 - **Same Layout**: Maintains the exact visual design of the original invoice
 
-> Data is stored in the browser's localStorage. Use **Settings → Backup** to move it to another browser/computer.
+> Without the cloud database, data is stored in the browser. Use **Settings → Backup** to move it, or set up the free cloud database below.
+
+## Invoices list & cloud database (free)
+
+The **Invoices** page lists every saved invoice with search, client / paid filters, totals, and
+**Edit · Duplicate · Mark paid · Delete**. Edit opens the invoice in the editor; **Save** updates it.
+
+Invoices, clients and settings can be stored in **Google Firebase (Firestore)** — free forever for
+this kind of use (the free plan allows 20,000 writes and 50,000 reads *per day*), it never pauses,
+and the same data shows up on your phone and computer. Each user's data is private
+(Google sign-in + `firestore.rules`). It also works offline and syncs when back online.
+
+### One-time setup (≈10 minutes)
+
+1. Go to <https://console.firebase.google.com> → **Add project** (any name, Analytics not needed).
+   It stays on the free **Spark** plan — no card required.
+2. **Build → Firestore Database → Create database** → *Production mode* → location **asia-south1 (Mumbai)**.
+3. **Build → Authentication → Get started → Sign-in method → Google → Enable**.
+4. **Project settings (⚙) → Your apps → Web `</>`** → register the app → copy the `firebaseConfig` values.
+5. In this folder copy `.env.example` to `.env` and paste the values. Restart `npm start`.
+6. Open **Invoices → Sign in with Google**. Invoices you already saved on this device are uploaded automatically.
+
+### Put the app online (free hosting, works on any phone)
+
+```bash
+npx firebase-tools login          # once
+npx firebase-tools use --add      # once, pick your project
+npm run deploy                    # builds + uploads the app and the security rules
+```
+
+Open `https://<your-project>.web.app` on your phone and sign in with the same Google account.
+
+### Data layout
+
+```
+users/{uid}/invoices/{invoiceId}   one document per invoice
+users/{uid}/meta/clients           { list: [...] }
+users/{uid}/meta/settings          { settings, itemTemplates }
+```
+
+Code: `src/cloud/firebase.js` (Firestore CRUD), `src/hooks/useCloud.js` (sync logic, tested in
+`useCloud.test.js`), `src/components/InvoicesPage.js` (list UI).
 
 ## Getting Started
 
