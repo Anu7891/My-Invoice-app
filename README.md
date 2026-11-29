@@ -1,171 +1,135 @@
-# Invoice Editor React App
+<div align="center">
 
-A modern React-based invoice editor that allows you to create professional invoices with a live preview.
+# 🧾 Invoice App
+
+**Fast, mobile-friendly invoicing for transport & logistics businesses.**
+Trips, weights, rates and GST in, a clean printable A4 invoice out.
+
+[![CI](https://github.com/Anu7891/My-Invoice-app/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Anu7891/My-Invoice-app/actions/workflows/ci.yml)
+[![Deployed on Vercel](https://img.shields.io/badge/deployed%20on-Vercel-000?logo=vercel)](https://invoice-react-app-three.vercel.app)
+![React 18](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Firestore-ffca28?logo=firebase&logoColor=black)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+### [▶ Try the live demo](https://invoice-react-app-three.vercel.app/?demo) · [Open the app](https://invoice-react-app-three.vercel.app)
+
+<sub>The demo loads sample data for a fictional company — no sign-up, nothing is saved to the cloud.</sub>
+
+<img src="docs/screenshots/demo.gif" alt="Editing an invoice, saving it and managing invoices" width="900" />
+
+</div>
+
+---
+
+## Screenshots
+
+| Editor with live A4 preview                    | Invoices list                                      |
+| ---------------------------------------------- | -------------------------------------------------- |
+| ![Editor](docs/screenshots/desktop-editor.png) | ![Invoices](docs/screenshots/desktop-invoices.png) |
+
+**On a phone** — edit, preview the exact A4 page, and manage invoices from the bottom tab bar:
+
+![Mobile screens](docs/screenshots/mobile.png)
 
 ## Features
 
-- **Live Preview**: Real-time preview of your invoice as you type
-- **No code changes needed** – everything is managed inside the app and saved in your browser:
-  - **Settings**: business details, bank, signature name & image, agreement text, tax, default truck no.
-  - **Clients**: add / edit / delete clients, or save a new client straight from the Bill To form
-  - **Quick-add item templates**: one-click buttons like "+ Transport" or "+ Weighing Bill" with their default price
-  - **Saved invoices**: save, reopen, duplicate, mark paid/unpaid, search and filter by client
-- **📷 Scan slips from photos (free & offline)** — *currently switched off; set `scan: true` in `src/features.js` to enable*: upload, drag-drop, paste (Ctrl+V) or take a photo of a
-  weighbridge slip / challan. The app reads the truck no., date and net weight (gross − tare) and adds the items,
-  and switches "Bill To" when it recognises the client. Uses open-source Tesseract OCR inside the browser —
-  no account, no API key, no internet needed; photos never leave your device.
-- **Price dropdown**: ₹300 → ₹900 in steps of ₹50, plus "Custom…" to type any value (range editable in Settings)
-- **Interactive UI**: live totals, this-month / unpaid summary, drag items to reorder, smooth animations
-- **Mobile friendly**: Edit / Preview switch, floating 📷 button that opens the phone camera, large tap targets
-- **Auto invoice numbering**: prefix + counter (e.g. `INV-001`), goes up automatically on every save
-- **Smart items**: quantity filled from weight (29065kg → 29.065), delivery details copied from the previous item,
-  duplicate / collapse items, autocomplete for locations, trucks and delivered-to, custom detail lines (e.g. Challan No)
-- **Optional tax line** (GST %) and amount in words
-- **Backup / restore** all data to a JSON file (Settings → Backup)
-- **Export Options**: standalone HTML file (signature embedded) and Print / Save as PDF
-- **Keyboard**: `Ctrl + S` saves the current invoice
-- **Responsive Design**: Works on desktop and mobile devices
-- **Same Layout**: Maintains the exact visual design of the original invoice
+- **Live A4 preview** that matches the printed page exactly; **Print / Save as PDF** and standalone **HTML export**
+- **Trips made quick** — quick-add templates, route & truck carried over from the previous trip,
+  quantity calculated from weight (29065 kg → 29.065 t), rate dropdown (₹300–₹900 or custom)
+- **Clients** with saved details and a default "From" place (e.g. Abhishek Ispat → Ichchapore)
+- **Invoices list** — search by number, client, truck or place; filter paid/unpaid; edit, duplicate, delete
+- **Totals at a glance** — this month, unpaid, all-time; GST and amount in words
+- **Auto numbering** (`INV-001`, `KS/25-26/012`, …) that keeps itself ahead of the highest number used
+- **Cloud sync** with Google sign-in — same data on phone and computer, works offline
+- **Responsive** — two-pane desktop layout, native-feeling mobile tab bar and sheets
+- Photo scanning of weighbridge slips (free, offline OCR) behind a feature flag
 
-> Without the cloud database, data is stored in the browser. Use **Settings → Backup** to move it, or set up the free cloud database below.
+## Tech stack
 
-## Invoices list & cloud database (free)
+| Area    | Choice                                                                                 |
+| ------- | -------------------------------------------------------------------------------------- |
+| UI      | React 18 (Create React App), plain CSS with design tokens, `lucide-react` icons, Inter |
+| Data    | Firebase Firestore + Google sign-in (free Spark plan), browser storage when signed out |
+| Hosting | Vercel (Git integration) — production from `master`, previews for every branch / PR    |
+| Quality | ESLint (zero warnings), Prettier, Jest + Testing Library, GitHub Actions CI            |
 
-The **Invoices** page lists every saved invoice with search, client / paid filters, totals, and
-**Edit · Duplicate · Mark paid · Delete**. Edit opens the invoice in the editor; **Save** updates it.
+## Getting started
 
-Invoices, clients and settings can be stored in **Google Firebase (Firestore)** — free forever for
-this kind of use (the free plan allows 20,000 writes and 50,000 reads *per day*), it never pauses,
-and the same data shows up on your phone and computer. Each user's data is private
-(Google sign-in + `firestore.rules`). It also works offline and syncs when back online.
-
-### One-time setup (≈10 minutes)
-
-1. Go to <https://console.firebase.google.com> → **Add project** (any name, Analytics not needed).
-   It stays on the free **Spark** plan — no card required.
-2. **Build → Firestore Database → Create database** → *Production mode* → location **asia-south1 (Mumbai)**.
-3. **Build → Authentication → Get started → Sign-in method → Google → Enable**.
-4. **Project settings (⚙) → Your apps → Web `</>`** → register the app → copy the `firebaseConfig` values.
-5. In this folder copy `.env.example` to `.env` and paste the values. Restart `npm start`.
-6. Open **Invoices → Sign in with Google**. Invoices you already saved on this device are uploaded automatically.
-
-### Put the app online (free hosting, works on any phone)
+Requires **Node 20+** (`.nvmrc` pins 22).
 
 ```bash
-npx firebase-tools login          # once
-npx firebase-tools use --add      # once, pick your project
-npm run deploy                    # builds + uploads the app and the security rules
+git clone https://github.com/Anu7891/My-Invoice-app.git
+cd My-Invoice-app
+npm install
+npm start                 # http://localhost:3000  ·  add ?demo for sample data
 ```
 
-Open `https://<your-project>.web.app` on your phone and sign in with the same Google account.
+| Command                | What it does                                                             |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `npm start`            | Dev server with hot reload                                               |
+| `npm run build`        | Production build into `build/`                                           |
+| `npm test`             | Unit tests in watch mode (`-- --watchAll=false` for a single run)        |
+| `npm run lint`         | ESLint — fails on any warning (`lint:fix` to auto-fix)                   |
+| `npm run format`       | Prettier (`format:check` in CI)                                          |
+| `npm run verify`       | **Everything CI runs**: lint → format check → tests → build              |
+| `npm run deploy:rules` | Publish `firestore.rules` to Firebase (after `npx firebase-tools login`) |
 
-### Data layout
+## Project structure
 
-```
-users/{uid}/invoices/{invoiceId}   one document per invoice
-users/{uid}/meta/clients           { list: [...] }
-users/{uid}/meta/settings          { settings, itemTemplates }
-```
-
-Code: `src/cloud/firebase.js` (Firestore CRUD), `src/hooks/useCloud.js` (sync logic, tested in
-`useCloud.test.js`), `src/components/InvoicesPage.js` (list UI).
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js (version 14 or higher)
-- npm or yarn
-
-### Installation
-
-1. Navigate to the project directory:
-   ```bash
-   cd "E:\My Projects\My-Invoice-app"
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Start the development server:
-   ```bash
-   npm start
-   ```
-
-4. Open your browser and go to `http://localhost:3000`
-
-### Using it on your phone
-
-1. Run `npm start` on your computer.
-2. Connect the phone to the **same Wi-Fi**, then open `http://<your-computer-IP>:3000` in the phone's browser
-   (find the IP with `ipconfig` on Windows, e.g. `http://192.168.1.5:3000`).
-
-> Each browser keeps its own data — use Settings → Backup to move clients/invoices between computer and phone.
-
-### Building for Production
-
-To create a production build:
-
-```bash
-npm run build
-```
-
-This will create a `build` folder with the production-ready files.
-
-## Usage
-
-1. **First time**: open **Settings** and check your business, bank and signature details, and invoice number prefix
-2. **New**: starts a fresh invoice with the next number and today's date
-3. **Bill To**: pick a client, or type a new one and click "Save … to client list"
-4. **Items**: use the quick-add buttons; type the weight and the quantity fills itself
-5. **Save** (or `Ctrl + S`): stores the invoice under **Invoices** and bumps the invoice number
-6. **Export HTML** or **Print / PDF**
-
-## Project Structure
+Feature-based layout with absolute imports from `src/` (`import Card from 'components/ui/Card'`).
+See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the data flow and design decisions.
 
 ```
-invoice-react-app/
-├── public/
-│   ├── index.html
-│   └── images/
-│       └── sign.png
-├── src/
-│   ├── components/
-│   │   ├── InvoiceEditor.js / .css    # the form
-│   │   ├── InvoicePreview.js / .css   # the live invoice
-│   │   ├── ClientManager.js           # add / edit clients
-│   │   ├── SettingsPanel.js           # business, bank, numbering, templates, backup
-│   │   ├── InvoiceHistory.js          # saved invoices
-│   │   └── Modal.js / .css
-│   ├── hooks/usePersistentState.js    # state that is saved in the browser
-│   ├── utils/
-│   │   ├── invoice.js                 # default data, calculations, formatting
-│   │   ├── storage.js                 # localStorage + backup
-│   │   └── exportInvoice.js           # HTML export & print
-│   ├── App.js
-│   ├── App.css
-│   ├── index.js
-│   └── index.css
-├── package.json
-└── README.md
+src/
+├── app/                         App shell
+│   ├── App.jsx                  composes pages, overlays and navigation (no business logic)
+│   ├── hooks/                   useAppData (all persistent data) · useInvoiceActions (save, open, duplicate…)
+│   └── layout/                  TopBar · TabBar (phones) · MoreSheet
+├── components/ui/               Reusable, feature-agnostic UI: Card, Field, Modal, Toast, SelectOrCustom, ZoomImage
+├── features/                    One folder per business feature
+│   ├── invoices/
+│   │   ├── components/          InvoiceEditor (+ sections/), InvoicePreview, InvoicesPage
+│   │   └── lib/                 Pure logic + tests: invoice.js, items.js, insights.js, exportInvoice.js
+│   ├── clients/                 ClientManager
+│   ├── settings/                SettingsPanel
+│   ├── cloud/                   CloudCard (sign-in & sync status)
+│   ├── demo/                    Demo mode data & banner
+│   └── scan/                    Photo/OCR scanning (feature flag)
+├── services/
+│   ├── firebase/                Firestore/Auth wrapper, config, sync hooks (+ tests)
+│   └── storage.js               Browser storage, backup & restore
+├── hooks/                       Generic hooks: usePersistentState, useToast, useKeyboardShortcut, useAnimatedNumber
+├── lib/                         Tiny shared helpers
+├── config/                      env.js (demo flag) · features.js (feature flags)
+└── styles/global.css            Design tokens, base elements, utilities
 ```
 
-## Components
+**Conventions**
 
-- **App.js**: Main application component – invoice actions (new, save, open, duplicate) and toolbar
-- **InvoiceEditor.js**: Form-based editor for invoice data
-- **InvoicePreview.js**: Live preview of the invoice (also the source for export/print)
-- **utils/invoice.js**: The starting data used the very first time the app opens
+- Each component lives in a `PascalCase/` folder: `Component.jsx` + `Component.css` + `index.js`.
+- `components/ui` never imports from `features/`. Features use `components`, `services`, `hooks`, `lib`.
+- Business rules are **pure functions in `lib/`** with unit tests next to them; components stay thin.
+- Keep component files small (≈250 lines max) — split into sections or hooks instead.
 
-## Technologies Used
+## Deployment
 
-- React 18
-- JavaScript (ES6+)
-- CSS3
-- HTML5
+| Push to               | Result                                                              |
+| --------------------- | ------------------------------------------------------------------- |
+| `master`              | **Production** → <https://invoice-react-app-three.vercel.app>       |
+| any other branch / PR | **Preview** deployment with its own URL, linked on the pull request |
+
+CI (`.github/workflows/ci.yml`) runs lint, format check, tests and build on every push and PR.
+`vercel.json` holds build settings, SPA rewrites, caching and security headers.
+
+**Firebase:** project `my-invoice-app-287f5` (Firestore in Mumbai, Google sign-in). The web config in
+`src/services/firebase/config.js` only identifies the project; access is protected by `firestore.rules`
+(each user can read/write only `users/{uid}/…`). A new domain must be added under Firebase → Authentication →
+Settings → **Authorized domains** before Google sign-in works there.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) — branch, `npm run verify`, open a PR, check the Vercel preview, merge.
 
 ## License
 
-This project is open source and available under the MIT License.
+[MIT](LICENSE) © Anubhav Singh

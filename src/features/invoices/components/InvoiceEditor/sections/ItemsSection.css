@@ -1,0 +1,36 @@
+.card-items .card-body {
+  padding: 14px;
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.add-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-lg);
+  background: var(--gray-25);
+}
+
+.add-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-3);
+  margin: 0 4px 0 4px;
+}
+
+@media (max-width: 900px) {
+  .card-items .card-body {
+    padding: 10px;
+  }
+}

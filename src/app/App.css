@@ -1,0 +1,70 @@
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(440px, 1fr) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.pane {
+  height: calc(100vh - var(--topbar-h));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+
+.pane-editor {
+  background: var(--bg);
+}
+
+.pane-preview {
+  background: #e6e9ef;
+  border-left: 1px solid var(--border);
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    display: block;
+  }
+
+  .pane {
+    height: auto;
+    overflow: visible;
+    padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  }
+
+  .pane-preview {
+    border-left: none;
+    min-height: calc(100vh - 56px);
+  }
+
+  .view-edit .pane-preview,
+  .view-preview .pane-editor {
+    display: none;
+  }
+
+  .view-preview .pane-preview,
+  .view-edit .pane-editor {
+    animation: fade-in 0.2s;
+  }
+}
+
+.workspace[hidden] {
+  display: none !important;
+}
+
+.page-area {
+  flex: 1;
+  min-height: calc(100vh - var(--topbar-h));
+}
+
+@media (max-width: 900px) {
+  .page-area {
+    min-height: calc(100vh - 56px);
+  }
+}

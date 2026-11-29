@@ -1,0 +1,65 @@
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(15, 23, 42, 0.4);
+  display: flex;
+  align-items: flex-end;
+  animation: fade-in 0.15s;
+}
+
+.sheet {
+  width: 100%;
+  background: #fff;
+  border-radius: 20px 20px 0 0;
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  box-shadow: var(--shadow-lg);
+  animation: sheet-up 0.25s var(--ease);
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--gray-300);
+  margin: 4px auto 10px;
+}
+
+.sheet-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 12px;
+  border: none;
+  background: none;
+  border-radius: var(--r-lg);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--gray-800);
+  cursor: pointer;
+}
+
+.sheet-item:active {
+  background: var(--gray-100);
+}
+
+.sheet-item svg {
+  width: 20px;
+  height: 20px;
+  color: var(--gray-500);
+}
+
+.sheet-item.muted-item {
+  color: var(--gray-500);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}

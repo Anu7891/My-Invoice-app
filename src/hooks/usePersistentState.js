@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadData, saveData } from '../utils/storage';
+import { loadData, saveData } from 'services/storage';
 
 /** useState that is automatically saved to (and restored from) localStorage. */
 export default function usePersistentState(key, initialValue) {
