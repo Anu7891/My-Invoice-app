@@ -1,8 +1,11 @@
 {
   "name": "invoice-react-app",
-  "version": "1.0.0",
-  "description": "React Invoice Editor Application",
-  "main": "index.js",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Invoice maker for transport & logistics bills \u2014 React, Firebase, deployed on Vercel",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "postinstall": "node scripts/copy-ocr-assets.js",
     "prestart": "node scripts/copy-ocr-assets.js",
@@ -10,8 +13,12 @@
     "prebuild": "node scripts/copy-ocr-assets.js",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject",
-    "deploy": "npm run build && npx firebase-tools deploy --only hosting,firestore"
+    "lint": "eslint \"src/**/*.{js,jsx}\" --max-warnings=0",
+    "lint:fix": "eslint \"src/**/*.{js,jsx}\" --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "npm run lint && npm run format:check && npm test -- --watchAll=false && npm run build",
+    "deploy:rules": "npx firebase-tools deploy --only firestore:rules"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -22,6 +29,26 @@
     "react-dom": "^18.2.0",
     "react-scripts": "5.0.1",
     "tesseract.js": "^5.1.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^14.3.1",
+    "baseline-browser-mapping": "^2.9.18",
+    "prettier": "^3.10.1"
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ],
+    "rules": {
+      "no-unused-vars": [
+        "warn",
+        {
+          "ignoreRestSiblings": true,
+          "argsIgnorePattern": "^_"
+        }
+      ]
+    }
   },
   "browserslist": {
     "production": [
@@ -34,9 +61,5 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
-  },
-  "devDependencies": {
-    "@testing-library/react": "^14.3.1",
-    "baseline-browser-mapping": "^2.9.18"
   }
 }
